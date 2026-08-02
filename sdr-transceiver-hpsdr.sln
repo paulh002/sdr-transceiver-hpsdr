@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37516.0 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "sdr-transceiver-hpsdr", "sdr-transceiver-hpsdr.vcxproj", "{980A50A4-EA0B-14D3-0C84-672582443656}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|VisualGDB = Debug|VisualGDB
+		Release|VisualGDB = Release|VisualGDB
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{980A50A4-EA0B-14D3-0C84-672582443656}.Debug|VisualGDB.ActiveCfg = Debug|VisualGDB
+		{980A50A4-EA0B-14D3-0C84-672582443656}.Debug|VisualGDB.Build.0 = Debug|VisualGDB
+		{980A50A4-EA0B-14D3-0C84-672582443656}.Release|VisualGDB.ActiveCfg = Release|VisualGDB
+		{980A50A4-EA0B-14D3-0C84-672582443656}.Release|VisualGDB.Build.0 = Release|VisualGDB
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {29418456-21EF-429D-B7D9-EC34FD28E5A9}
+	EndGlobalSection
+EndGlobal
