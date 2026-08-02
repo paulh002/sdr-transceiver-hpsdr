@@ -9,7 +9,7 @@ For code for the older version see Franco Venturi repo https://github.com/fventu
 
 This is the code for SoapyHPSDR to run on the TRX-DUO based on debian linux.
 
-![filter](https://github.com/paulh002/sdr-transceiver-hpsdr/blob/build/trx-duo2.jpg)
+![filter](https://github.com/paulh002/sdr-transceiver-hpsdr/blob/master/trx-duo2.jpg)
 
 ## Build Status
 
