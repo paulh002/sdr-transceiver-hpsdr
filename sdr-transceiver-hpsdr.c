@@ -33,13 +33,18 @@
                                   is already in use by a driver! */
 #define PCF8574A_0	0x38
 #define PCF8574A_1	0x39
+#define PCF8574A_3E	0x3E
+#define PCF8574A_3F	0x3F
 #define PCF8574_0	0x20
 #define PCF8574_1	0x21
+#define PCF8574A_3F	0x3F
 
 int i2c_pcf8574a_0 = 0;
 int i2c_pcf8574a_1 = 0;
 int i2c_pcf8574_0 = 0;
 int i2c_pcf8574_1 = 0;
+int i2c_pcf8574a_3F = 0;
+int i2c_pcf8574a_3E = 0;
 	
 #define ADDR_PENE 0x20 /* PCA9555 address 0 */
 #define ADDR_ALEX 0x21 /* PCA9555 address 1 */
@@ -88,6 +93,9 @@ uint8_t cw_int_data = 0;
 uint8_t rx_att_data = 0;
 uint8_t tx_mux_data = 0;
 uint8_t tx_eer_data = 0;
+uint8_t tx_mox_data = 0;
+uint8_t tx_mox		= 0;
+
 
 uint16_t cw_hang = 0;
 uint8_t cw_reversed = 0;
@@ -188,21 +196,22 @@ static inline int lower_bound(int *array, int size, int value)
 int uart_fd;
 int8_t icom_band_data = -1;
 
-void icom_write()
+void icom_write(uint32_t freq,int update)
 {
-	uint32_t freq = freq_data[0];
 	uint8_t band;
 	uint8_t pcf8574_0_rx[11] = { 0x15, 0x15, 0x25, 0x19, 0x16, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15};
 	uint8_t pcf8574_1_rx[11] = { 0x89, 0x86, 0x85, 0x85, 0x85, 0x85, 0x85, 0x85, 0x85, 0x85, 0x85}; //0x15 0x89 = true
 
 	uint8_t pcf8574a_0_rx[11] = { 0x15, 0x15, 0x15, 0x15, 0x15, 0x16, 0x19, 0x19, 0x25, 0x25, 0x15 };
 	uint8_t pcf8574a_1_rx[11] = { 0x85, 0x85, 0x85, 0x85, 0x85, 0x89, 0x85, 0x85, 0x85, 0x85, 0x86 };
-
-	uint8_t pcf8574_0_tx[11] = { 0x15, 0x15, 0x25, 0x19, 0x16, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15};
-	uint8_t pcf8574_1_tx[11] = { 0x89, 0x86, 0x85, 0x85, 0x85, 0x89, 0x89, 0x89, 0x89, 0x89, 0x89};
 	
-	uint8_t pcf8574a_0_tx[11] = { 0x15, 0x15, 0x25, 0x19, 0x16, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15 };
-	uint8_t pcf8574a_1_tx[11] = { 0x89, 0x86, 0x85, 0x85, 0x85, 0x89, 0x89, 0x89, 0x89, 0x89, 0x89 };
+	uint8_t pcf8574a_0_lpf[11] = { 0x00, 0x01, 0x20, 0x20, 0x02, 0x04, 0x08, 0x08, 0x10, 0x10, 0x00 };
+	
+	uint8_t pcf8574_0_tx[11] = { 0x15, 0x15, 0x25, 0x19, 0x16, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15 };
+	uint8_t pcf8574_1_tx[11] = { 0x49, 0x46, 0x45, 0x45, 0x45, 0x45, 0x45, 0x45, 0x45, 0x45, 0x45 };
+	
+	uint8_t pcf8574a_0_tx[11] = { 0x15, 0x15, 0x15, 0x15, 0x15, 0x16, 0x19, 0x19, 0x25, 0x25, 0x15 };
+	uint8_t pcf8574a_1_tx[11] = { 0x45, 0x45, 0x45, 0x45, 0x45, 0x49, 0x45, 0x45, 0x45, 0x45, 0x46 };
 
 	if (freq < 2000000) band = 0x00; /* 160m */
 	else if (freq < 4000000) band = 0x01; /*  80m */
@@ -217,7 +226,7 @@ void icom_write()
 	else if (freq < 55000000) band = 0x0A; /*  6m */
 	else band = 0x09; /*  10m */
 
-	if (icom_band_data != band)
+	if (icom_band_data != band || update) // 
 	{
 		printf("com_write freq %d, band %0x\n", freq, band);
 		icom_band_data = band;
@@ -226,19 +235,19 @@ void icom_write()
 			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_0) >= 0)
 			{
 				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574A_0, pcf8574a_0_rx[band]) > 0) //
+				if (i2c_write_addr_data8(i2c_fd, PCF8574A_0, tx_mox ? pcf8574a_0_tx[band] : pcf8574a_0_rx[band]) > 0) //
 				{
 					i2c_pcf8574a_0 = 1;
-					printf("found PCF8574A_0\n");
+					printf("Write tx %d PCF8574A_0 %x", tx_mox, tx_mox ? pcf8574a_0_tx[band] : pcf8574a_0_rx[band]);
 				}
 			}
 			if (ioctl(i2c_fd, I2C_SLAVE, PCF8574A_1) >= 0)
 			{
 				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574A_1, pcf8574a_1_rx[band]) > 0) // 
+				if (i2c_write_addr_data8(i2c_fd, PCF8574A_1, tx_mox ? pcf8574a_1_tx[band]:  pcf8574a_1_rx[band]) > 0) // 
 				{
 					i2c_pcf8574a_0 = 1;
-					printf("found PCF8574A_1\n");
+					printf(" PCF8574A_1 %x\n", tx_mox ? pcf8574a_1_tx[band] :  pcf8574a_1_rx[band]);
 				}
 			}
 		}
@@ -247,22 +256,34 @@ void icom_write()
 			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_0) >= 0)
 			{
 				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574_0, pcf8574_0_rx[band]) > 0)
+				if (i2c_write_addr_data8(i2c_fd, PCF8574_0, tx_mox ? pcf8574_0_tx[band] : pcf8574_0_rx[band]) > 0)
 				{
 					i2c_pcf8574_0 = 1;
-					printf("found PCF8574_0\n");
+					printf("Write tx %d PCF8574_0 %x", tx_mox, tx_mox ? pcf8574_0_tx[band] : pcf8574_0_rx[band]);
 				}
 			}
 			if (ioctl(i2c_fd, I2C_SLAVE, PCF8574_1) >= 0)
 			{
 				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574_1, pcf8574_1_rx[band]) > 0)
+				if (i2c_write_addr_data8(i2c_fd, PCF8574_1, tx_mox ? pcf8574_1_tx[band] : pcf8574_1_rx[band]) > 0)
 				{
 					i2c_pcf8574_0 = 1;
-					printf("found PCF8574_1\n");
+					printf(" PCF8574_1 %x\n", tx_mox ? pcf8574_1_tx[band] : pcf8574_1_rx[band]);
 				}
 			}
-		}				
+		}
+		if (i2c_pcf8574a_3F)
+		{
+			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_3F) >= 0)
+			{
+				/* set all pins to low */
+				if (i2c_write_addr_data8(i2c_fd, PCF8574A_3F, tx_mox ? pcf8574a_0_lpf[band] : pcf8574a_0_lpf[band]) > 0)
+				{
+					i2c_pcf8574a_3F = 1;
+					printf("Write tx %d pcf8574a_0_lpf %x", tx_mox, tx_mox ? pcf8574a_0_lpf[band] : pcf8574a_0_lpf[band]);
+				}
+			}
+		}
 	}
 }
 
@@ -375,6 +396,24 @@ int main(int argc, char *argv[])
 			{
 				i2c_pcf8574_0 = 1;
 				printf("found PCF8574_1\n");
+			}
+		}
+		if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_3E) >= 0)
+		{
+			/* set all pins to low */
+			if (i2c_write_addr_data8(i2c_fd, PCF8574A_3E, 0xFF) > 0)
+			{
+				i2c_pcf8574a_3E = 1;
+				printf("found PCF8574A_3E\n");
+			}
+		}
+		if (ioctl(i2c_fd, I2C_SLAVE, PCF8574A_3F) >= 0)
+		{
+			// set all pins to low 
+			if (i2c_write_addr_data8(i2c_fd, PCF8574A_3F, 0x40) > 0)
+			{
+				i2c_pcf8574a_3F = 1;
+				printf("found PCF8574A_3F\n");
 			}
 		}
 	}
@@ -562,6 +601,29 @@ int main(int argc, char *argv[])
 						for (j = 0; j < 252; ++j) *fifo = 0;
 					}
 				}
+				uint8_t *frame = buffer[i] + 11;
+				
+				if (frame[0] & 0x01)
+				{
+					tx_mox = 1; 
+				}
+				else
+				{
+					tx_mox = 0; 		
+				}
+				if (tx_mox && tx_mox_data == 0)
+				{
+					printf("command %x transmit freq: %d\n", frame[0], freq_data[0]); 
+					tx_mox_data = 1;
+					icom_write(freq_data[0], 1);
+				}
+				if (!tx_mox && tx_mox_data == 1)
+				{
+					printf("command %x receive freq %d\n",frame[0], freq_data[0]);
+					tx_mox_data = 0;
+					icom_write(freq_data[0], 1);
+				}
+				
 				process_ep2(buffer[i] + 11);
 				process_ep2(buffer[i] + 523);
 				break;
@@ -665,7 +727,8 @@ void process_ep2(uint8_t *frame)
 		if (freq_data[0] != freq)
 		{
 			freq_data[0] = freq;
-			icom_write();
+			icom_write(freq_data[0], 0);
+			//printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
 		}
 		break;
 	case 4:
@@ -688,7 +751,8 @@ void process_ep2(uint8_t *frame)
 		if (freq_data[0] != freq)
 		{
 			freq_data[0] = freq;
-			icom_write();
+			icom_write(freq_data[0], 0);
+			//printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
 		}
 		break;
 #ifndef THETIS
