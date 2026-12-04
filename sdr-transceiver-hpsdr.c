@@ -31,20 +31,16 @@
 #define I2C_SLAVE       0x0703 /* Use this slave address */
 #define I2C_SLAVE_FORCE 0x0706 /* Use this slave address, even if it
                                   is already in use by a driver! */
-#define PCF8574A_0	0x38
-#define PCF8574A_1	0x39
-#define PCF8574A_3E	0x3E
-#define PCF8574A_3F	0x3F
-#define PCF8574_0	0x20
-#define PCF8574_1	0x21
-#define PCF8574A_3F	0x3F
+#define PCF8574_SWITCH	0x27
+#define PCF8574A_BPF0	0x3F
+#define PCF8574A_BPF1	0x3E
+#define PCF8574A_LPF	0x3D
 
-int i2c_pcf8574a_0 = 0;
-int i2c_pcf8574a_1 = 0;
-int i2c_pcf8574_0 = 0;
-int i2c_pcf8574_1 = 0;
-int i2c_pcf8574a_3F = 0;
-int i2c_pcf8574a_3E = 0;
+int i2c_pcf8574_SWITCH = 0;
+int i2c_pcf8574a_BPF0 = 0;
+int i2c_pcf8574a_BPF1 = 0;
+int i2c_pcf8574a_LPF = 0;
+
 	
 #define ADDR_PENE 0x20 /* PCA9555 address 0 */
 #define ADDR_ALEX 0x21 /* PCA9555 address 1 */
@@ -198,20 +194,15 @@ int8_t icom_band_data = -1;
 
 void icom_write(uint32_t freq,int update)
 {
-	uint8_t band;
-	uint8_t pcf8574_0_rx[11] = { 0x15, 0x15, 0x25, 0x19, 0x16, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15};
-	uint8_t pcf8574_1_rx[11] = { 0x89, 0x86, 0x85, 0x85, 0x85, 0x85, 0x85, 0x85, 0x85, 0x85, 0x85}; //0x15 0x89 = true
+	uint8_t band;//                160    80     60    40    30    20    17    15    12   10     6
+	uint8_t pcf8574_switch[11] = { 0x06, 0x18, 0x06, 0x18, 0x06, 0x18, 0x06, 0x18, 0x06, 0x18, 0x18}; // preamp-switch
+	uint8_t pcf8574a_0_bpf0[11] = { 0x00, 0x01, 0x00, 0x20, 0x00, 0x02, 0x00, 0x04, 0x00, 0x08, 0x10 };
+	uint8_t pcf8574a_0_bpf1[11] = { 0x01, 0x00, 0x20, 0x00, 0x02, 0x00, 0x04, 0x00, 0x08, 0x00, 0x00 };
+	
+	//uint8_t pcf8574a_0_bpf1[11] = { 0x00, 0x01, 0x20, 0x20, 0x02, 0x02, 0x04, 0x04, 0x08, 0x08, 0x10 };
 
-	uint8_t pcf8574a_0_rx[11] = { 0x15, 0x15, 0x15, 0x15, 0x15, 0x16, 0x19, 0x19, 0x25, 0x25, 0x15 };
-	uint8_t pcf8574a_1_rx[11] = { 0x85, 0x85, 0x85, 0x85, 0x85, 0x89, 0x85, 0x85, 0x85, 0x85, 0x86 };
-	
-	uint8_t pcf8574a_0_lpf[11] = { 0x00, 0x01, 0x20, 0x20, 0x02, 0x04, 0x08, 0x08, 0x10, 0x10, 0x00 };
-	
-	uint8_t pcf8574_0_tx[11] = { 0x15, 0x15, 0x25, 0x19, 0x16, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15 };
-	uint8_t pcf8574_1_tx[11] = { 0x49, 0x46, 0x45, 0x45, 0x45, 0x45, 0x45, 0x45, 0x45, 0x45, 0x45 };
-	
-	uint8_t pcf8574a_0_tx[11] = { 0x15, 0x15, 0x15, 0x15, 0x15, 0x16, 0x19, 0x19, 0x25, 0x25, 0x15 };
-	uint8_t pcf8574a_1_tx[11] = { 0x45, 0x45, 0x45, 0x45, 0x45, 0x49, 0x45, 0x45, 0x45, 0x45, 0x46 };
+
+	uint8_t pcf8574a_0_lpf[11] = { 0x00, 0x01, 0x20, 0x20, 0x02, 0x02, 0x04, 0x04, 0x08, 0x08, 0x10 };
 
 	if (freq < 2000000) band = 0x00; /* 160m */
 	else if (freq < 4000000) band = 0x01; /*  80m */
@@ -226,61 +217,56 @@ void icom_write(uint32_t freq,int update)
 	else if (freq < 55000000) band = 0x0A; /*  6m */
 	else band = 0x09; /*  10m */
 
+	printf("\nI2C:\n");
 	if (icom_band_data != band || update) // 
 	{
 		printf("com_write freq %d, band %0x\n", freq, band);
 		icom_band_data = band;
-		if (i2c_pcf8574a_0)
+		if (i2c_pcf8574_SWITCH)
 		{
-			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_0) >= 0)
+			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_SWITCH) >= 0)
 			{
 				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574A_0, tx_mox ? pcf8574a_0_tx[band] : pcf8574a_0_rx[band]) > 0) //
+				if (i2c_write_addr_data8(i2c_fd, PCF8574_SWITCH, pcf8574_switch[band]) > 0) //
 				{
-					i2c_pcf8574a_0 = 1;
-					printf("Write tx %d PCF8574A_0 %x", tx_mox, tx_mox ? pcf8574a_0_tx[band] : pcf8574a_0_rx[band]);
-				}
-			}
-			if (ioctl(i2c_fd, I2C_SLAVE, PCF8574A_1) >= 0)
-			{
-				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574A_1, tx_mox ? pcf8574a_1_tx[band]:  pcf8574a_1_rx[band]) > 0) // 
-				{
-					i2c_pcf8574a_0 = 1;
-					printf(" PCF8574A_1 %x\n", tx_mox ? pcf8574a_1_tx[band] :  pcf8574a_1_rx[band]);
+					i2c_pcf8574_SWITCH = 1;
+					printf("Write PCF8574_SWITCH %x\n", pcf8574_switch[band]);
 				}
 			}
 		}
-		if (i2c_pcf8574_0)
+		if (i2c_pcf8574a_BPF1) // pream-switch
 		{
-			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_0) >= 0)
+			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_BPF1) >= 0)
 			{
 				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574_0, tx_mox ? pcf8574_0_tx[band] : pcf8574_0_rx[band]) > 0)
+				if (i2c_write_addr_data8(i2c_fd, PCF8574A_BPF1, pcf8574a_0_bpf1[band]) > 0)
 				{
-					i2c_pcf8574_0 = 1;
-					printf("Write tx %d PCF8574_0 %x", tx_mox, tx_mox ? pcf8574_0_tx[band] : pcf8574_0_rx[band]);
-				}
-			}
-			if (ioctl(i2c_fd, I2C_SLAVE, PCF8574_1) >= 0)
-			{
-				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574_1, tx_mox ? pcf8574_1_tx[band] : pcf8574_1_rx[band]) > 0)
-				{
-					i2c_pcf8574_0 = 1;
-					printf(" PCF8574_1 %x\n", tx_mox ? pcf8574_1_tx[band] : pcf8574_1_rx[band]);
+					i2c_pcf8574a_BPF1 = 1;
+					printf("Write PCF8574A_BPF0 %x\n", pcf8574a_0_bpf1[band]);
 				}
 			}
 		}
-		if (i2c_pcf8574a_3F)
+		if (i2c_pcf8574a_BPF0) // pream-switch
 		{
-			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_3F) >= 0)
+			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_BPF0) >= 0)
 			{
 				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574A_3F, tx_mox ? pcf8574a_0_lpf[band] : pcf8574a_0_lpf[band]) > 0)
+				if (i2c_write_addr_data8(i2c_fd, PCF8574A_BPF0, pcf8574a_0_bpf0[band]) > 0)
 				{
-					i2c_pcf8574a_3F = 1;
-					printf("Write tx %d pcf8574a_0_lpf %x", tx_mox, tx_mox ? pcf8574a_0_lpf[band] : pcf8574a_0_lpf[band]);
+					i2c_pcf8574a_BPF0 = 1;
+					printf("Write PCF8574A_BPF0 %x\n", pcf8574a_0_bpf0[band]);
+				}
+			}
+		}
+		if (i2c_pcf8574a_LPF)
+		{
+			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_LPF) >= 0)
+			{
+				/* set all pins to low */
+				if (i2c_write_addr_data8(i2c_fd, PCF8574A_LPF, pcf8574a_0_lpf[band]) > 0)
+				{
+					i2c_pcf8574a_LPF = 1;
+					printf("Write pcf8574a_0_lpf %x\n", pcf8574a_0_lpf[band]);
 				}
 			}
 		}
@@ -359,61 +345,44 @@ int main(int argc, char *argv[])
 		tcflush(uart_fd, TCIFLUSH);
 		tcsetattr(uart_fd, TCSANOW, &tty);
 	}
-
+	
+	printf("\nCheck I2C\n");
 	if ((i2c_fd = open("/dev/i2c-0", O_RDWR)) >= 0)
 	{
-		if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_0) >= 0)
+		if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_SWITCH) >= 0)
 		{
 			/* set all pins to low */
-			if (i2c_write_addr_data8(i2c_fd, PCF8574A_0, 0x15) > 0)
+			if (i2c_write_addr_data8(i2c_fd, PCF8574_SWITCH, 0x18) > 0)
 			{
-				i2c_pcf8574a_0 = 1;
-				printf("found PCF8574A_0\n");
+				i2c_pcf8574_SWITCH = 1;
+				printf("found PCF8574_SWITCH\n");
 			}
 		}
-		if (ioctl(i2c_fd, I2C_SLAVE, PCF8574A_1) >= 0)
+		if (ioctl(i2c_fd, I2C_SLAVE, PCF8574A_BPF0) >= 0)
 		{
 			/* set all pins to low */
-			if (i2c_write_addr_data8(i2c_fd, PCF8574A_1, 0x85) > 0)
+			if (i2c_write_addr_data8(i2c_fd, PCF8574A_BPF0, 0x00) > 0)
 			{
-				i2c_pcf8574a_0 = 1;
-				printf("found PCF8574A_1\n");
+				i2c_pcf8574a_BPF0 = 1;
+				printf("found PCF8574A_BPF0\n");
 			}
 		}
-		if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_0) >= 0)
+		if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_BPF1) >= 0)
 		{
 			/* set all pins to low */
-			if (i2c_write_addr_data8(i2c_fd, PCF8574_0, 0x15) > 0)
+			if (i2c_write_addr_data8(i2c_fd, PCF8574A_BPF1, 0x00) > 0)
 			{
-				i2c_pcf8574_0 = 1;
-				printf("found PCF8574_0\n");
+				i2c_pcf8574a_BPF1 = 1;
+				printf("found PCF8574A_BPF1\n");
 			}
 		}
-		if (ioctl(i2c_fd, I2C_SLAVE, PCF8574_1) >= 0)
+		if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_LPF) >= 0)
 		{
 			/* set all pins to low */
-			if (i2c_write_addr_data8(i2c_fd, PCF8574_1, 0x85) > 0)
+			if (i2c_write_addr_data8(i2c_fd, PCF8574A_LPF, 0x40) > 0)
 			{
-				i2c_pcf8574_0 = 1;
-				printf("found PCF8574_1\n");
-			}
-		}
-		if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_3E) >= 0)
-		{
-			/* set all pins to low */
-			if (i2c_write_addr_data8(i2c_fd, PCF8574A_3E, 0xFF) > 0)
-			{
-				i2c_pcf8574a_3E = 1;
-				printf("found PCF8574A_3E\n");
-			}
-		}
-		if (ioctl(i2c_fd, I2C_SLAVE, PCF8574A_3F) >= 0)
-		{
-			// set all pins to low 
-			if (i2c_write_addr_data8(i2c_fd, PCF8574A_3F, 0x40) > 0)
-			{
-				i2c_pcf8574a_3F = 1;
-				printf("found PCF8574A_3F\n");
+				i2c_pcf8574a_LPF = 1;
+				printf("found PCF8574A_LPF\n");
 			}
 		}
 	}
