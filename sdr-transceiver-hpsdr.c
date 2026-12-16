@@ -195,14 +195,11 @@ int8_t icom_band_data = -1;
 void icom_write(uint32_t freq,int update)
 {
 	uint8_t band;//                160    80     60    40    30    20    17    15    12   10     6
-	uint8_t pcf8574_switch[11] = { 0x06, 0x18, 0x06, 0x18, 0x06, 0x18, 0x06, 0x18, 0x06, 0x18, 0x18}; // preamp-switch
+	uint8_t pcf8574_switch[11] = { 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x18}; // preamp-switch
 	uint8_t pcf8574a_0_bpf0[11] = { 0x00, 0x01, 0x00, 0x20, 0x00, 0x02, 0x00, 0x04, 0x00, 0x08, 0x10 };
 	uint8_t pcf8574a_0_bpf1[11] = { 0x01, 0x00, 0x20, 0x00, 0x02, 0x00, 0x04, 0x00, 0x08, 0x00, 0x00 };
 	
-	//uint8_t pcf8574a_0_bpf1[11] = { 0x00, 0x01, 0x20, 0x20, 0x02, 0x02, 0x04, 0x04, 0x08, 0x08, 0x10 };
-
-
-	uint8_t pcf8574a_0_lpf[11] = { 0x00, 0x01, 0x20, 0x20, 0x02, 0x02, 0x04, 0x04, 0x08, 0x08, 0x10 };
+	uint8_t pcf8574a_0_lpf[11] = { 0x01, 0x01, 0x20, 0x20, 0x02, 0x02, 0x04, 0x04, 0x08, 0x08, 0x10 };
 
 	if (freq < 2000000) band = 0x00; /* 160m */
 	else if (freq < 4000000) band = 0x01; /*  80m */
@@ -217,10 +214,10 @@ void icom_write(uint32_t freq,int update)
 	else if (freq < 55000000) band = 0x0A; /*  6m */
 	else band = 0x09; /*  10m */
 
-	printf("\nI2C:\n");
+	//printf("\nI2C:\n");
 	if (icom_band_data != band || update) // 
 	{
-		printf("com_write freq %d, band %0x\n", freq, band);
+		printf("\nI2C:\nFreq %d, band %0x\n", freq, band);
 		icom_band_data = band;
 		if (i2c_pcf8574_SWITCH)
 		{
@@ -379,7 +376,7 @@ int main(int argc, char *argv[])
 		if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_LPF) >= 0)
 		{
 			/* set all pins to low */
-			if (i2c_write_addr_data8(i2c_fd, PCF8574A_LPF, 0x40) > 0)
+			if (i2c_write_addr_data8(i2c_fd, PCF8574A_LPF, 0x00) > 0)
 			{
 				i2c_pcf8574a_LPF = 1;
 				printf("found PCF8574A_LPF\n");
