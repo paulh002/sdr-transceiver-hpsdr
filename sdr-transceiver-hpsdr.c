@@ -87,6 +87,7 @@ uint8_t dac_level_data = 0;
 
 uint8_t cw_int_data = 0;
 uint8_t rx_att_data = 0;
+uint8_t rx_preamp_data = 0;
 uint8_t tx_mux_data = 0;
 uint8_t tx_eer_data = 0;
 uint8_t tx_mox_data = 0;
@@ -195,7 +196,8 @@ int8_t icom_band_data = -1;
 void icom_write(uint32_t freq,int update)
 {
 	uint8_t band;//                160    80     60    40    30    20    17    15    12   10     6
-	uint8_t pcf8574_switch[11] = { 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x18}; // preamp-switch
+	//uint8_t pcf8574_switch[11] = { 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x18}; // preamp-switch
+	uint8_t pcf8574_switch[11] = { 0x06, 0x00, 0x06, 0x00, 0x06, 0x00, 0x06, 0x00, 0x06, 0x00, 0x00}; // preamp-switch
 	uint8_t pcf8574a_0_bpf0[11] = { 0x00, 0x01, 0x00, 0x20, 0x00, 0x02, 0x00, 0x04, 0x00, 0x08, 0x10 };
 	uint8_t pcf8574a_0_bpf1[11] = { 0x01, 0x00, 0x20, 0x00, 0x02, 0x00, 0x04, 0x00, 0x08, 0x00, 0x00 };
 	
@@ -224,7 +226,7 @@ void icom_write(uint32_t freq,int update)
 			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_SWITCH) >= 0)
 			{
 				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574_SWITCH, pcf8574_switch[band]) > 0) //
+				if (i2c_write_addr_data8(i2c_fd, PCF8574_SWITCH, rx_preamp_data ? pcf8574_switch[band] | 0x18 : pcf8574_switch[band]) > 0) //
 				{
 					i2c_pcf8574_SWITCH = 1;
 					printf("Write PCF8574_SWITCH %x\n", pcf8574_switch[band]);
@@ -260,7 +262,7 @@ void icom_write(uint32_t freq,int update)
 			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_LPF) >= 0)
 			{
 				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574A_LPF, pcf8574a_0_lpf[band]) > 0)
+				if (i2c_write_addr_data8(i2c_fd, PCF8574A_LPF, tx_mox ? pcf8574a_0_lpf[band] | 0x80: pcf8574a_0_lpf[band]) > 0)
 				{
 					i2c_pcf8574a_LPF = 1;
 					printf("Write pcf8574a_0_lpf %x\n", pcf8574a_0_lpf[band]);
@@ -593,17 +595,20 @@ int main(int argc, char *argv[])
 				process_ep2(buffer[i] + 11);
 				process_ep2(buffer[i] + 523);
 				break;
-			case 0x0002feef:
-				reply[2] = 2 + active_thread;
+			case 0x0002feef: // Discovery packet received
+				printf("Received discover packet response %x %x %x %x %x %x %x %x %x %x %x\n", reply[0], reply[1], reply[2], reply[3], reply[4], reply[5], reply[6], reply[7], reply[8], reply[9], reply[10]);
+				reply[2] = 2 + active_thread; // Status 0x02 is normal 0x03 busy
 				memset(buffer[i], 0, 60);
 				memcpy(buffer[i], reply, 11);
 				sendto(sock_ep2, buffer[i], 60, 0, (struct sockaddr *)&addr_from[i], sizeof(addr_from[i]));
 				break;
-			case 0x0004feef:
+			case 0x0004feef: // Stop stream packet
+				printf("Received Stop stream packet\n");
 				enable_thread = 0;
 				while (active_thread) usleep(1000);
 				break;
-			case 0x0104feef:
+			case 0x0104feef: // Start stream packet
+				printf("Received Start stream packet\n");
 			case 0x0204feef:
 			case 0x0304feef:
 				enable_thread = 0;
@@ -632,6 +637,28 @@ int main(int argc, char *argv[])
 
 	return EXIT_SUCCESS;
 }
+
+/*
+| C0 Value | Command | C1 - C4 Format |
+|  ---  ---  ---  -|-  ---  ---  --|  ---  ---  ---  ---  --|
+| 0x00 | General / sample rate | C1 : 0x00 = 48k, 0x01 = 96k, 0x02 = 192k, 0x03 = 384k |
+| 0x02 | TX VFO frequency | C1 - C4 : 32 - bit frequency(Hz, big - endian) |
+| 0x04 | RX1(DDC0) frequency | C1 - C4 : 32 - bit frequency(Hz, big - endian) |
+| 0x06 | RX2(DDC1) frequency | C1 - C4 : 32 - bit frequency(Hz, big - endian) |
+| 0x08 | RX3(DDC2) frequency | C1 - C4 : 32 - bit frequency(Hz, big - endian) |
+| 0x0A | RX4(DDC3) frequency | C1 - C4 : 32 - bit frequency(Hz, big - endian) |
+| 0x0C | RX5(DDC4) frequency | C1 - C4 : 32 - bit frequency(Hz, big - endian) |
+| 0x0E | RX6 frequency | C1 - C4 : 32 - bit frequency(Hz, big - endian) |
+| 0x10 | RX7 frequency | C1 - C4 : 32 - bit frequency(Hz, big - endian) |
+| 0x12 | TX drive, mic boost, filters | C1 - C4 : TX drive level, filter settings(device - specific) |
+| 0x14 | Preamp, mic PTT / bias, RX step atten | C1 : preamp / attenuation settings |
+| 0x16 | Step atten ADC1 / ADC2, CW keyer | C1 - C4 : attenuator values, CW keyer settings |
+| 0x1C | ADC assignments, TX atten | C1 - C4 : ADC - to - DDC mapping, TX attenuation |
+| 0x1E | CW enable, sidetone, RF delay | C1 - C4 : CW enable, sidetone level, RF delay |
+| 0x20 | CW hang delay, sidetone freq | C1 - C4 : hang delay time, sidetone frequency |
+| 0x22 | EER PWM min / max | C1 - C4 : envelope PWM parameters |
+| 0x24 | BPF2, PureSignal enable | C1 - C4 : BPF2 settings, PureSignal control |
+*/
 
 void process_ep2(uint8_t *frame)
 {
@@ -784,7 +811,10 @@ void process_ep2(uint8_t *frame)
 		break;
 	case 20:
 	case 21:
-		rx_att_data = frame[4] & 0x1f;
+		rx_att_data = frame[2];
+		rx_preamp_data = frame[1];
+		icom_write(freq_data[0], 1);
+		printf("Command 0x14 data C1 %x C2 %x C3 %x C4 %x\n", frame[1], frame[2], frame[3], frame[4]);
 		break;
 	case 22:
 	case 23:
