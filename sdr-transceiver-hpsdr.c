@@ -223,7 +223,8 @@ void icom_write(uint32_t freq,int update)
 		icom_band_data = band;
 		if (i2c_pcf8574_SWITCH)
 		{
-			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_SWITCH) >= 0)
+			//if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_SWITCH) >= 0)
+			if (ioctl(i2c_fd, I2C_SLAVE, PCF8574_SWITCH) >= 0)
 			{
 				/* set all pins to low */
 				if (i2c_write_addr_data8(i2c_fd, PCF8574_SWITCH, rx_preamp_data ? pcf8574_switch[band] | 0x18 : pcf8574_switch[band]) > 0) //
@@ -235,7 +236,8 @@ void icom_write(uint32_t freq,int update)
 		}
 		if (i2c_pcf8574a_BPF1) // pream-switch
 		{
-			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_BPF1) >= 0)
+			//if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_BPF1) >= 0)
+			if (ioctl(i2c_fd, I2C_SLAVE, PCF8574A_BPF1) >= 0)
 			{
 				/* set all pins to low */
 				if (i2c_write_addr_data8(i2c_fd, PCF8574A_BPF1, pcf8574a_0_bpf1[band]) > 0)
@@ -247,7 +249,8 @@ void icom_write(uint32_t freq,int update)
 		}
 		if (i2c_pcf8574a_BPF0) // pream-switch
 		{
-			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_BPF0) >= 0)
+			//if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_BPF0) >= 0)
+			if (ioctl(i2c_fd, I2C_SLAVE, PCF8574A_BPF0) >= 0)
 			{
 				/* set all pins to low */
 				if (i2c_write_addr_data8(i2c_fd, PCF8574A_BPF0, pcf8574a_0_bpf0[band]) > 0)
@@ -259,7 +262,8 @@ void icom_write(uint32_t freq,int update)
 		}
 		if (i2c_pcf8574a_LPF)
 		{
-			if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_LPF) >= 0)
+			//if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_LPF) >= 0)
+			if (ioctl(i2c_fd, I2C_SLAVE, PCF8574A_LPF) >= 0)
 			{
 				/* set all pins to low */
 				if (i2c_write_addr_data8(i2c_fd, PCF8574A_LPF, tx_mox ? pcf8574a_0_lpf[band] | 0x80: pcf8574a_0_lpf[band]) > 0)
@@ -351,7 +355,7 @@ int main(int argc, char *argv[])
 		if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_SWITCH) >= 0)
 		{
 			/* set all pins to low */
-			if (i2c_write_addr_data8(i2c_fd, PCF8574_SWITCH, 0x18) > 0)
+			if (i2c_write_addr_data8(i2c_fd, PCF8574_SWITCH, 0) > 0)
 			{
 				i2c_pcf8574_SWITCH = 1;
 				printf("found PCF8574_SWITCH\n");
@@ -721,7 +725,7 @@ void process_ep2(uint8_t *frame)
 		{
 			freq_data[0] = freq;
 			icom_write(freq_data[0], 0);
-			//printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
+			printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
 		}
 		break;
 	case 4:
@@ -745,7 +749,7 @@ void process_ep2(uint8_t *frame)
 		{
 			freq_data[0] = freq;
 			icom_write(freq_data[0], 0);
-			//printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
+			printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
 		}
 		break;
 #ifndef THETIS
