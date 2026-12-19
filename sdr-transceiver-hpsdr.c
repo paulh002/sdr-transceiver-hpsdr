@@ -193,7 +193,7 @@ static inline int lower_bound(int *array, int size, int value)
 int uart_fd;
 int8_t icom_band_data = -1;
 
-void icom_write(uint32_t freq,int update)
+void icom_write(uint32_t freq,int update, int frontend_switch)
 {
 	uint8_t band;//                160    80     60    40    30    20    17    15    12   10     6
 	//uint8_t pcf8574_switch[11] = { 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x1E, 0x18, 0x18}; // preamp-switch
@@ -221,19 +221,7 @@ void icom_write(uint32_t freq,int update)
 	{
 		printf("\nI2C:\nFreq %d, band %0x\n", freq, band);
 		icom_band_data = band;
-		if (i2c_pcf8574_SWITCH)
-		{
-			//if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_SWITCH) >= 0)
-			if (ioctl(i2c_fd, I2C_SLAVE, PCF8574_SWITCH) >= 0)
-			{
-				/* set all pins to low */
-				if (i2c_write_addr_data8(i2c_fd, PCF8574_SWITCH, rx_preamp_data ? pcf8574_switch[band] | 0x18 : pcf8574_switch[band]) > 0) //
-				{
-					i2c_pcf8574_SWITCH = 1;
-					printf("Write PCF8574_SWITCH %x\n", pcf8574_switch[band]);
-				}
-			}
-		}
+		frontend_switch = 1;
 		if (i2c_pcf8574a_BPF1) // pream-switch
 		{
 			//if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574A_BPF1) >= 0)
@@ -273,6 +261,23 @@ void icom_write(uint32_t freq,int update)
 				}
 			}
 		}
+	}
+	
+	if (frontend_switch)
+	{
+		if (i2c_pcf8574_SWITCH)
+		{
+			//if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_SWITCH) >= 0)
+			if (ioctl(i2c_fd, I2C_SLAVE, PCF8574_SWITCH) >= 0)
+			{
+				/* set all pins to low */
+				if (i2c_write_addr_data8(i2c_fd, PCF8574_SWITCH, rx_preamp_data ? pcf8574_switch[band] | 0x18 : pcf8574_switch[band]) > 0) //
+				{
+					i2c_pcf8574_SWITCH = 1;
+					printf("Write PCF8574_SWITCH %x\n", pcf8574_switch[band]);
+				}
+			}
+		}	
 	}
 }
 
@@ -587,13 +592,13 @@ int main(int argc, char *argv[])
 				{
 					printf("command %x transmit freq: %d\n", frame[0], freq_data[0]); 
 					tx_mox_data = 1;
-					icom_write(freq_data[0], 1);
+					icom_write(freq_data[0], 1, 0);
 				}
 				if (!tx_mox && tx_mox_data == 1)
 				{
 					printf("command %x receive freq %d\n",frame[0], freq_data[0]);
 					tx_mox_data = 0;
-					icom_write(freq_data[0], 1);
+					icom_write(freq_data[0], 1, 0);
 				}
 				
 				process_ep2(buffer[i] + 11);
@@ -724,7 +729,7 @@ void process_ep2(uint8_t *frame)
 		if (freq_data[0] != freq)
 		{
 			freq_data[0] = freq;
-			icom_write(freq_data[0], 0);
+			icom_write(freq_data[0], 0, 0);
 			printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
 		}
 		break;
@@ -748,7 +753,7 @@ void process_ep2(uint8_t *frame)
 		if (freq_data[0] != freq)
 		{
 			freq_data[0] = freq;
-			icom_write(freq_data[0], 0);
+			icom_write(freq_data[0], 0, 0);
 			printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
 		}
 		break;
@@ -817,7 +822,7 @@ void process_ep2(uint8_t *frame)
 	case 21:
 		rx_att_data = frame[2];
 		rx_preamp_data = frame[1];
-		icom_write(freq_data[0], 1);
+		icom_write(freq_data[0], 0, 1);
 		printf("Command 0x14 data C1 %x C2 %x C3 %x C4 %x\n", frame[1], frame[2], frame[3], frame[4]);
 		break;
 	case 22:
