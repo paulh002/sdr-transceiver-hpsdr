@@ -88,6 +88,7 @@ uint8_t dac_level_data = 0;
 uint8_t cw_int_data = 0;
 uint8_t rx_att_data = 0;
 uint8_t rx_preamp_data = 0;
+uint8_t rxtx_antenna = 0;
 uint8_t tx_mux_data = 0;
 uint8_t tx_eer_data = 0;
 uint8_t tx_mox_data = 0;
@@ -730,7 +731,7 @@ void process_ep2(uint8_t *frame)
 		{
 			freq_data[0] = freq;
 			icom_write(freq_data[0], 0, 0);
-			printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
+			//printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
 		}
 		break;
 	case 4:
@@ -754,7 +755,7 @@ void process_ep2(uint8_t *frame)
 		{
 			freq_data[0] = freq;
 			icom_write(freq_data[0], 0, 0);
-			printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
+			//printf("Command %d Freq: %d\n", frame[0], freq_data[0]);
 		}
 		break;
 #ifndef THETIS
@@ -822,6 +823,7 @@ void process_ep2(uint8_t *frame)
 	case 21:
 		rx_att_data = frame[2];
 		rx_preamp_data = frame[1];
+		rxtx_antenna = frame[3];
 		icom_write(freq_data[0], 0, 1);
 		printf("Command 0x14 data C1 %x C2 %x C3 %x C4 %x\n", frame[1], frame[2], frame[3], frame[4]);
 		break;
