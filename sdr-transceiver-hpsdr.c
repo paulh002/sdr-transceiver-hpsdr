@@ -31,12 +31,14 @@
 #define I2C_SLAVE       0x0703 /* Use this slave address */
 #define I2C_SLAVE_FORCE 0x0706 /* Use this slave address, even if it
                                   is already in use by a driver! */
-#define PCF8574_SWITCH	0x27
-#define PCF8574A_BPF0	0x3F
-#define PCF8574A_BPF1	0x3E
-#define PCF8574A_LPF	0x3D
+#define PCF8574_SWITCH		0x27
+#define PCF8574_FRONTEND	0x26
+#define PCF8574A_BPF0		0x3F
+#define PCF8574A_BPF1		0x3E
+#define PCF8574A_LPF		0x3D
 
 int i2c_pcf8574_SWITCH = 0;
+int i2c_pcf8574_FRONTEND = 0;
 int i2c_pcf8574a_BPF0 = 0;
 int i2c_pcf8574a_BPF1 = 0;
 int i2c_pcf8574a_LPF = 0;
@@ -280,6 +282,51 @@ void icom_write(uint32_t freq,int update, int frontend_switch)
 			}
 		}	
 	}
+	if (i2c_pcf8574_FRONTEND)
+	{
+		if (ioctl(i2c_fd, I2C_SLAVE, PCF8574_FRONTEND) >= 0)
+		{
+			uint8_t command = 0;
+			int db = 0;
+			
+			if (rxtx_antenna)
+			{
+				command |= 0x02;
+			}
+			
+			if (rx_att_data)
+			{
+				
+				if (rx_att_data & 0x01)
+				{	
+					command |= 0x80; 
+					db += 3;
+				}
+				if (rx_att_data & 0x02)
+				{
+					command |= 0x40;
+					db += 6;
+				}
+				if (rx_att_data & 0x04)
+				{
+					command |= 0x01;
+					db += 12;
+				}
+				if (rx_att_data & 0x08)
+				{
+					command |= 0x20;
+					db += 24;
+				}
+			}
+			/* set all pins to low */
+			if (i2c_write_addr_data8(i2c_fd, PCF8574_FRONTEND, command) > 0) //
+			{
+				i2c_pcf8574_FRONTEND = 1;
+				printf("Write PCF8574_FRONTEND %x %d db\n", command, db);
+			}
+		}
+		
+	}
 }
 
 /* 
@@ -367,6 +414,15 @@ int main(int argc, char *argv[])
 				printf("found PCF8574_SWITCH\n");
 			}
 		}
+		if (ioctl(i2c_fd, I2C_SLAVE_FORCE, PCF8574_FRONTEND) >= 0)
+		{
+			/* set all pins to low */
+			if (i2c_write_addr_data8(i2c_fd, PCF8574_FRONTEND, 0) > 0)
+			{
+				i2c_pcf8574_FRONTEND = 1;
+				printf("found PCF8574_FRONTEND\n");
+			}
+		}		
 		if (ioctl(i2c_fd, I2C_SLAVE, PCF8574A_BPF0) >= 0)
 		{
 			/* set all pins to low */
@@ -823,7 +879,7 @@ void process_ep2(uint8_t *frame)
 	case 21:
 		rx_att_data = frame[2];
 		rx_preamp_data = frame[1];
-		rxtx_antenna = frame[3];
+		rxtx_antenna = frame[4];
 		icom_write(freq_data[0], 0, 1);
 		printf("Command 0x14 data C1 %x C2 %x C3 %x C4 %x\n", frame[1], frame[2], frame[3], frame[4]);
 		break;
